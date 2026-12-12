@@ -1,61 +1,49 @@
-# CodeIgniter 4 Framework
+# STACK LMS — Learning Management System (CodeIgniter 4)
 
-## What is CodeIgniter?
+**STACK LMS** adalah aplikasi web *Learning Management System* (LMS) modern berbasis **CodeIgniter 4** untuk mempermudah pengelolaan kelas perkuliahan, distribusi modul materi, pengumpulan serta penilaian tugas, hingga notifikasi akademik otomatis melalui **Bot Telegram** secara *real-time*.
 
-CodeIgniter is a PHP full-stack web framework that is light, fast, flexible and secure.
-More information can be found at the [official site](https://codeigniter.com).
+---
 
-This repository holds the distributable version of the framework.
-It has been built from the
-[development repository](https://github.com/codeigniter4/CodeIgniter4).
+## Fitur Utama
 
-More information about the plans for version 4 can be found in [CodeIgniter 4](https://forum.codeigniter.com/forumdisplay.php?fid=28) on the forums.
+### Portal Dosen
+- **Manajemen Kelas & Kode Gabung Unik:** Pembuatan kelas dengan kode unik otomatis, foto sampul kelas, arsip kelas (*archive*), duplikasi kelas, serta pengelolaan peserta mahasiswa.
+- **Distribusi Materi Perkuliahan:** Unggah modul pembelajaran (`.pdf`, `.ppt/.pptx`, `.doc/.docx`, `.xls/.xlsx`, gambar, `.zip`) maupun tautan video YouTube dengan pratinjau langsung di browser.
+- **Manajemen Penugasan & Penilaian:** Penerbitan tugas dengan batas waktu (*deadline*), lampiran soal, aksi massal (*bulk update deadline* & *bulk delete*), serta penilaian pengumpulan mahasiswa.
+- **Integrasi Bot Telegram Dosen:** Koneksi cepat via QR Code / *Deep Link* untuk menerima notifikasi otomatis saat mahasiswa mengumpulkan tugas atau mengajukan bimbingan.
 
-You can read the [user guide](https://codeigniter.com/user_guide/)
-corresponding to the latest version of the framework.
+### Portal Mahasiswa
+- **Gabung Kelas Instan:** Bergabung ke mata kuliah menggunakan kode unik dari dosen.
+- **Akses Materi & Pengumpulan Tugas:** Membaca atau memutar materi langsung di browser, mengunggah jawaban tugas sebelum tenggat waktu, serta memantau status dan nilai.
+- **Pengingat Otomatis Telegram:** Notifikasi instan saat ada materi baru, tugas baru, maupun pengingat otomatis H-1 menjelang batas waktu pengumpulan.
 
-## Important Change with index.php
+### Antarmuka Responsif (Mobile-First UI)
+- Tampilan adaptif yang dioptimalkan untuk perangkat desktop maupun ponsel (*side-drawer*, *card view* otomatis pada layar kecil, serta navigasi yang ringkas).
 
-`index.php` is no longer in the root of the project! It has been moved inside the *public* folder,
-for better security and separation of components.
+---
 
-This means that you should configure your web server to "point" to your project's *public* folder, and
-not to the project root. A better practice would be to configure a virtual host to point there. A poor practice would be to point your web server to the project root and expect to enter *public/...*, as the rest of your logic and the
-framework are exposed.
+## Teknologi yang Digunakan
+- **Backend:** PHP 8.2+, CodeIgniter 4
+- **Frontend:** HTML5, CSS3, Bootstrap 5, Bootstrap Icons, Vanilla JavaScript
+- **Database:** MySQL / MariaDB (dengan *Database Session Handler* `ci_sessions`)
+- **Integrasi Eksternal:** Telegram Bot API
 
-**Please** read the user guide for a better explanation of how CI4 works!
+---
 
-## Repository Management
+## Kebutuhan Server (Server Requirements)
+- **PHP versi 8.2 atau lebih tinggi**
+- Ekstensi PHP aktif:
+  - `intl`
+  - `mbstring`
+  - `json`
+  - `mysqlnd` (untuk koneksi database MySQL/MariaDB)
+  - `libcurl` (untuk pengiriman notifikasi HTTP ke Telegram Bot API)
 
-We use GitHub issues, in our main repository, to track **BUGS** and to track approved **DEVELOPMENT** work packages.
-We use our [forum](http://forum.codeigniter.com) to provide SUPPORT and to discuss
-FEATURE REQUESTS.
+---
 
-This repository is a "distribution" one, built by our release preparation script.
-Problems with it can be raised on our forum, or as issues in the main repository.
+## Panduan Instalasi Lokal
 
-## Contributing
-
-We welcome contributions from the community.
-
-Please read the [*Contributing to CodeIgniter*](https://github.com/codeigniter4/CodeIgniter4/blob/develop/CONTRIBUTING.md) section in the development repository.
-
-## Server Requirements
-
-PHP version 8.2 or higher is required, with the following extensions installed:
-
-- [intl](http://php.net/manual/en/intl.requirements.php)
-- [mbstring](http://php.net/manual/en/mbstring.installation.php)
-
-> [!WARNING]
-> - The end of life date for PHP 7.4 was November 28, 2022.
-> - The end of life date for PHP 8.0 was November 26, 2023.
-> - The end of life date for PHP 8.1 was December 31, 2025.
-> - If you are still using below PHP 8.2, you should upgrade immediately.
-> - The end of life date for PHP 8.2 will be December 31, 2026.
-
-Additionally, make sure that the following extensions are enabled in your PHP:
-
-- json (enabled by default - don't turn it off)
-- [mysqlnd](http://php.net/manual/en/mysqlnd.install.php) if you plan to use MySQL
-- [libcurl](http://php.net/manual/en/curl.requirements.php) if you plan to use the HTTP\CURLRequest library
+1. **Clone repository ini ke folder web server (misalnya `htdocs`):**
+   ```bash
+   git clone [https://github.com/USERNAME_ANDA/NAMA_REPO.git](https://github.com/USERNAME_ANDA/NAMA_REPO.git) STACK
+   cd STACK
