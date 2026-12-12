@@ -133,6 +133,14 @@ class MahasiswaController extends BaseController
             "Bergabung ke mata kuliah \"{$course['nama_mata_kuliah']}\" menggunakan kode kelas {$kode}."
         );
 
+        // Catat otomatis riwayat materi & tugas aktif di menu Notifikasi saat mahasiswa baru gabung kelas
+        try {
+            $notifier = new TelegramNotifier();
+            $notifier->syncCourseHistoryForNewStudent((int) $uid, (int) $course['course_id']);
+        } catch (\Throwable $e) {
+            log_message('error', 'Gagal menyinkronkan riwayat notifikasi kelas baru: ' . $e->getMessage());
+        }
+
         return redirect()->back()->with('success', 'Berhasil bergabung ke mata kuliah "' . $course['nama_mata_kuliah'] . '"!');
     }
 
@@ -454,6 +462,7 @@ class MahasiswaController extends BaseController
                 $ketKumpul  = $isRevisi ? 'Pembaruan / Revisi Berkas' : 'Pengumpulan Baru';
 
                 $notifier = new TelegramNotifier();
+                $notifier->syncIncomingUpdates();
                 $notifier->notifyUser(
                     (int) $courseInfo['dosen_id'],
                     "Pengumpulan Tugas: {$judulTugas}",

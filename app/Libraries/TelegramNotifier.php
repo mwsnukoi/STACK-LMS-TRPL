@@ -38,7 +38,7 @@ class TelegramNotifier
         $this->lastError = '';
 
         if (!$this->isConfigured()) {
-            $this->lastError = 'TELEGRAM_BOT_TOKEN atau TELEGRAM_BOT_USERNAME belum diisi di .env';
+            $this->lastError = 'TELEGRAM_BOT_TOKEN atau TELEGRAM_BOT_USERNAME belum diisi di .env / Railway Variables';
             return false;
         }
 
@@ -97,7 +97,6 @@ class TelegramNotifier
 
     /**
      * Hapus otomatis riwayat notifikasi internal web yang sudah lebih dari 30 hari (1 bulan).
-     * Tidak memengaruhi notifikasi Telegram maupun anti-spam pengingat deadline aktif.
      */
     public function purgeExpiredNotifications(int $days = 30): int
     {
@@ -138,7 +137,7 @@ class TelegramNotifier
         $db = \Config\Database::connect();
         $this->ensureColumns($db);
 
-        // 1. Simpan ke tabel notifications sesuai struktur kolom yang ada
+        // 1. Selalu simpan ke tabel notifications web meskipun user belum menautkan Telegram
         if ($db->tableExists('notifications')) {
             $notifFields = $db->getFieldNames('notifications');
             $insertData  = ['user_id' => $userId];
@@ -250,8 +249,63 @@ class TelegramNotifier
     }
 
     /**
+     * Catat riwayat materi & tugas aktif ke menu Notifikasi saat mahasiswa baru bergabung ke kelas
+     */
+    public function syncCourseHistoryForNewStudent(int $mahasiswaId, int $courseId): void
+    {
+        $db = \Config\Database::connect();
+        if (!$db->tableExists('notifications')) {
+            return;
+        }
+
+        $course = $db->table('courses')->where('course_id', $courseId)->get()->getRowArray();
+        $mkNama = (string) ($course['nama_mata_kuliah'] ?? 'Mata Kuliah');
+
+        // Catat ringkasan materi yang sudah diunggah dosen di kelas ini
+        if ($db->tableExists('materials')) {
+            $materials = $db->table('materials')
+                ->where('course_id', $courseId)
+                ->orderBy('tanggal_upload', 'DESC')
+                ->limit(5)
+                ->get()->getResultArray();
+
+            foreach ($materials as $mat) {
+                $judul = (string) ($mat['judul_materi'] ?? 'Modul Materi');
+                $waktu = !empty($mat['tanggal_upload']) ? date('d M Y, H:i', strtotime($mat['tanggal_upload'])) . ' WITA' : '-';
+                $this->notifyUser(
+                    $mahasiswaId,
+                    "Materi Tersedia: {$judul}",
+                    "Mata Kuliah: {$mkNama}\nDiunggah pada: {$waktu}\n\nDosen telah menyediakan modul materi di kelas ini. Silakan pelajari atau unduh berkasnya.",
+                    'MATERI_BARU',
+                    'mahasiswa/courses/detail/' . $courseId
+                );
+            }
+        }
+
+        // Catat ringkasan tugas yang sudah diterbitkan dosen di kelas ini
+        if ($db->tableExists('assignments')) {
+            $assignments = $db->table('assignments')
+                ->where('course_id', $courseId)
+                ->orderBy('deadline', 'DESC')
+                ->limit(5)
+                ->get()->getResultArray();
+
+            foreach ($assignments as $task) {
+                $judulTugas = (string) ($task['judul_tugas'] ?? 'Tugas Perkuliahan');
+                $dlLabel    = !empty($task['deadline']) ? date('d M Y, H:i', strtotime($task['deadline'])) . ' WITA' : 'Sesuai jadwal kelas';
+                $this->notifyUser(
+                    $mahasiswaId,
+                    "Tugas Kelas: {$judulTugas}",
+                    "Mata Kuliah: {$mkNama}\nTenggat Waktu (Deadline): {$dlLabel}\n\nTerdapat tugas dari dosen pada mata kuliah ini. Segera periksa detail dan kumpulkan sebelum tenggat berakhir.",
+                    'TUGAS_BARU',
+                    'mahasiswa/courses/detail/' . $courseId
+                );
+            }
+        }
+    }
+
+    /**
      * Mesin Otomatis Pengingat H-1 Deadline Tugas (24 Jam Sebelum Tenggat)
-     * Sekaligus membersihkan riwayat notifikasi web yang berusia > 30 hari (1 bulan).
      */
     public function triggerAutomaticDeadlineReminders(): int
     {
@@ -276,7 +330,7 @@ class TelegramNotifier
 
         $now       = time();
         $nowStr    = date('Y-m-d H:i:s', $now);
-        $in24Hours = date('Y-m-d H:i:s', $now + 86400); // H-1 (24 jam ke depan)
+        $in24Hours = date('Y-m-d H:i:s', $now + 86400);
 
         $tasks = $db->table('assignments')
             ->select("assignments.*, courses.nama_mata_kuliah")
@@ -314,7 +368,6 @@ class TelegramNotifier
                     continue;
                 }
 
-                // Lewati jika mahasiswa sudah submit tugas ini
                 if ($db->tableExists('submissions')) {
                     $submitted = $db->table('submissions')
                         ->where(['assignment_id' => $assignId, 'mahasiswa_id' => $mhsId])
@@ -324,7 +377,6 @@ class TelegramNotifier
                     }
                 }
 
-                // Anti-spam: cek apakah pengingat H-1 untuk tugas ini sudah pernah dikirim
                 $marker = "[H1-TUGAS-{$assignId}]";
                 $alreadySent = $db->table('notifications')
                     ->where('user_id', $mhsId)
