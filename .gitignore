@@ -1,0 +1,29 @@
+# Konfigurasi rahasia & environment
+.env
+env
+
+# Dependensi jika ada
+/vendor/
+
+# Cache, log, session, & file unggahan sementara di writable
+/writable/cache/*
+/writable/debugbar/*
+/writable/logs/*
+/writable/session/*
+/writable/uploads/*
+!/writable/cache/index.html
+!/writable/logs/index.html
+!/writable/session/index.html
+!/writable/uploads/index.html
+
+# File unggahan pengujian lokal di public
+/public/uploads/courses/*
+/public/uploads/materials/*
+/public/uploads/assignments/*
+/public/uploads/submissions/*
+
+# File bawaan OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
