@@ -57,6 +57,7 @@ $routes->group('dosen', ['filter' => 'auth:Dosen'], function ($routes) {
     $routes->get('materials', 'DosenController::materials');
     $routes->get('materials/preview/(:num)', 'DosenController::previewMaterial/$1');
     $routes->post('materials/store', 'DosenController::uploadMaterial');
+    $routes->post('materials/upload', 'DosenController::uploadMaterial');
     $routes->get('materials/delete/(:num)', 'DosenController::deleteMaterial/$1');
 
     $routes->get('assignments', 'DosenController::assignments');
