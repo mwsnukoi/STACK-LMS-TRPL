@@ -10,17 +10,17 @@ env
 /writable/debugbar/*
 /writable/logs/*
 /writable/session/*
-/writable/uploads/*
+# /writable/uploads/*
 !/writable/cache/index.html
 !/writable/logs/index.html
 !/writable/session/index.html
 !/writable/uploads/index.html
 
-# File unggahan pengujian lokal di public
-/public/uploads/courses/*
-/public/uploads/materials/*
-/public/uploads/assignments/*
-/public/uploads/submissions/*
+# File unggahan pengujian lokal di public (diaktifkan agar ter-upload ke Railway)
+# /public/uploads/courses/*
+# /public/uploads/materials/*
+# /public/uploads/assignments/*
+# /public/uploads/submissions/*
 
 # File bawaan OS & Editor
 .DS_Store
