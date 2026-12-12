@@ -24,6 +24,7 @@ $routes->group('mahasiswa', ['filter' => 'auth:Mahasiswa'], function ($routes) {
     $routes->get('materials/download/(:num)', 'MahasiswaController::downloadMaterial/$1');
     $routes->get('assignments', 'MahasiswaController::assignments');
     $routes->get('assignments/detail/(:num)', 'MahasiswaController::assignmentDetail/$1');
+    $routes->get('assignments/attachment/(:num)', 'MahasiswaController::downloadAssignmentAttachment/$1');
     $routes->post('assignments/submit', 'MahasiswaController::submitAssignment');
     $routes->post('assignments/submit/(:num)', 'MahasiswaController::submitAssignment/$1');
     $routes->get('grades', 'MahasiswaController::grades');
@@ -54,21 +55,29 @@ $routes->group('dosen', ['filter' => 'auth:Dosen'], function ($routes) {
     $routes->post('courses/duplicate/(:num)', 'DosenController::duplicateCourse/$1');
     $routes->post('courses/archive/(:num)', 'DosenController::archiveCourse/$1');
 
+    // Materi Pembelajaran
     $routes->get('materials', 'DosenController::materials');
     $routes->get('materials/preview/(:num)', 'DosenController::previewMaterial/$1');
     $routes->post('materials/store', 'DosenController::uploadMaterial');
     $routes->post('materials/upload', 'DosenController::uploadMaterial');
     $routes->get('materials/delete/(:num)', 'DosenController::deleteMaterial/$1');
 
+    // Tugas Perkuliahan (Lengkap dengan edit, lampiran & aksi massal)
     $routes->get('assignments', 'DosenController::assignments');
     $routes->post('assignments/store', 'DosenController::storeAssignment');
+    $routes->post('assignments/update/(:num)', 'DosenController::updateAssignment/$1');
+    $routes->get('assignments/attachment/(:num)', 'DosenController::previewAssignmentAttachment/$1');
+    $routes->post('assignments/bulk-delete', 'DosenController::bulkDeleteAssignments');
+    $routes->post('assignments/bulk-deadline', 'DosenController::bulkUpdateDeadline');
     $routes->get('assignments/delete/(:num)', 'DosenController::deleteAssignment/$1');
 
+    // Penilaian Tugas
     $routes->get('grading', 'DosenController::grading');
     $routes->get('grading/preview/(:num)', 'DosenController::previewSubmission/$1');
     $routes->get('grading/download/(:num)', 'DosenController::downloadSubmission/$1');
     $routes->post('grading/save/(:num)', 'DosenController::saveGrade/$1');
 
+    // Bimbingan & Sidang
     $routes->get('availability', 'DosenController::availability');
     $routes->post('availability/store', 'DosenController::storeAvailability');
     $routes->get('availability/close/(:num)', 'DosenController::closeSlot/$1');
@@ -121,9 +130,10 @@ $routes->group('admin', ['filter' => 'auth:Admin'], function ($routes) {
     $routes->get('audit-logs/export', 'AdminController::exportAuditLogs');
 });
 
-$routes->group('telegram', ['filter' => 'auth:Mahasiswa,Dosen'], function ($routes) {
+// Route Integrasi Bot Telegram (Mendukung GET & POST agar verifikasi/tes tidak gagal)
+$routes->group('telegram', ['filter' => 'auth:Mahasiswa,Dosen,Admin'], function ($routes) {
     $routes->get('connect', 'TelegramController::generateLink');
-    $routes->get('verify', 'TelegramController::verifyConnection');
-    $routes->post('test', 'TelegramController::testNotification');
-    $routes->post('disconnect', 'TelegramController::disconnect');
+    $routes->match(['get', 'post'], 'verify', 'TelegramController::verifyConnection');
+    $routes->match(['get', 'post'], 'test', 'TelegramController::testNotification');
+    $routes->match(['get', 'post'], 'disconnect', 'TelegramController::disconnect');
 });
