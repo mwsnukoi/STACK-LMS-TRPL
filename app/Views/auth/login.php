@@ -199,7 +199,7 @@
         }
 
         /* =====================================================================
-           TAMPILAN KHUSUS MOBILE & TABLET (<= 991.98px) — SIMPEL & BERSIH
+           TAMPILAN KHUSUS MOBILE & TABLET (<= 991.98px) — PROPORSIONAL & RAPI
            ===================================================================== */
         .mobile-hero-banner {
             display: none;
@@ -216,14 +216,16 @@
 
             .login-wrapper {
                 flex-direction: column;
-                background-color: #FFFFFF;
+                background-color: var(--green-dark);
             }
 
-            /* Header Kampus Simpel & Ringkas di Mobile */
+            /* Header Kampus Proporsional (~28% tinggi layar) */
             .mobile-hero-banner {
                 display: flex;
                 align-items: center;
                 justify-content: center;
+                min-height: 28vh;
+                min-height: 28dvh;
                 background-color: var(--green-dark);
                 background-image:
                     linear-gradient(155deg, rgba(7, 81, 63, 0.92) 0%, rgba(11, 128, 103, 0.85) 65%, rgba(7, 81, 63, 0.96) 100%),
@@ -231,84 +233,102 @@
                 background-size: cover;
                 background-position: center;
                 color: #FFFFFF;
-                padding: 2.15rem 1.25rem 3.25rem 1.25rem;
+                padding: 2rem 1.5rem 3.25rem 1.5rem;
                 text-align: center;
+                flex-shrink: 0;
             }
 
             .mobile-brand-stack {
                 display: inline-flex;
                 flex-direction: column;
                 align-items: center;
-                gap: 0.55rem;
+                gap: 0.65rem;
             }
 
             .mobile-brand-icon {
-                width: 48px;
-                height: 48px;
-                border-radius: 14px;
+                width: 54px;
+                height: 54px;
+                border-radius: 16px;
                 background: rgba(255, 255, 255, 0.16);
-                border: 1px solid rgba(255, 255, 255, 0.24);
+                border: 1px solid rgba(255, 255, 255, 0.26);
                 backdrop-filter: blur(8px);
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
-                font-size: 1.4rem;
-                box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
+                font-size: 1.55rem;
+                box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
             }
 
-            /* Sheet Form Putih Rapi di Atas Banner */
+            /* Sheet Form Putih Seimbang di Tengah Layar */
             .login-right {
-                flex: 1;
-                justify-content: flex-start;
+                flex: 1 1 auto;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: space-between;
                 background-color: #FFFFFF;
-                border-radius: 28px 28px 0 0;
-                margin-top: -1.75rem;
-                padding: 2rem 1.4rem 1.75rem 1.4rem;
+                border-radius: 30px 30px 0 0;
+                margin-top: -1.85rem;
+                padding: 2.25rem 1.5rem 1.5rem 1.5rem;
                 position: relative;
                 z-index: 3;
-                box-shadow: 0 -10px 28px rgba(15, 23, 42, 0.08);
+                box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.12);
             }
 
             .login-box {
-                max-width: 420px;
+                width: 100%;
+                max-width: 400px;
+                margin: auto 0;
             }
 
             .login-heading-wrap {
                 text-align: center;
-                margin-bottom: 1.65rem !important;
+                margin-bottom: 1.85rem !important;
+            }
+
+            .login-heading-wrap h3 {
+                font-size: 1.55rem !important;
+                letter-spacing: -0.02em;
+            }
+
+            .form-label {
+                margin-bottom: 0.45rem;
             }
 
             /* Mencegah Auto-Zoom pada Browser Ponsel saat Input Difokuskan */
             .form-control {
                 font-size: 16px;
-                min-height: 48px;
+                min-height: 50px;
             }
 
             .btn-toggle-pass {
-                min-height: 48px;
+                min-height: 50px;
             }
 
             .btn-login {
-                min-height: 50px;
-                font-size: 0.95rem;
+                min-height: 52px;
+                font-size: 0.96rem;
+                margin-top: 0.35rem;
             }
 
             .mobile-footer-note {
                 display: block;
                 text-align: center;
-                margin-top: auto;
-                padding-top: 2.25rem;
-                font-size: 0.74rem;
+                padding-top: 1.75rem;
+                padding-bottom: env(safe-area-inset-bottom, 0px);
+                font-size: 0.75rem;
                 color: #94A3B8;
+                flex-shrink: 0;
             }
         }
 
         @media (max-width: 380px) {
             .mobile-hero-banner {
-                padding: 1.8rem 1rem 2.95rem 1rem;
+                min-height: 25vh;
+                padding: 1.65rem 1.15rem 2.85rem 1.15rem;
             }
             .login-right {
-                padding: 1.75rem 1.15rem 1.5rem 1.15rem;
+                padding: 1.85rem 1.25rem 1.25rem 1.25rem;
             }
         }
     </style>
@@ -353,15 +373,15 @@
         </div>
     </div>
 
-    <!-- Header Kampus Khusus Mobile (Simpel & Ringkas) -->
+    <!-- Header Kampus Khusus Mobile -->
     <div class="mobile-hero-banner">
         <div class="mobile-brand-stack">
             <div class="mobile-brand-icon">
                 <i class="bi bi-layers-fill"></i>
             </div>
             <div>
-                <div class="fw-extrabold lh-1" style="font-size: 1.25rem; letter-spacing: 0.04em;">STACK</div>
-                <div class="opacity-75 mt-1" style="font-size: 0.75rem;">Sistem Terpadu Akademik Catatan & Perkuliahan</div>
+                <div class="fw-extrabold lh-1" style="font-size: 1.35rem; letter-spacing: 0.05em;">STACK</div>
+                <div class="opacity-85 mt-1" style="font-size: 0.78rem;">Sistem Terpadu Akademik Catatan &amp; Perkuliahan</div>
             </div>
         </div>
     </div>

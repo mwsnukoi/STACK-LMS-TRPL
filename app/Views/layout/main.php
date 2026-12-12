@@ -227,14 +227,24 @@
         /* =====================================================================
            CUSTOM MODERN CONFIRMATION MODAL & TOAST NOTIFICATION STACK
            ===================================================================== */
+        #stackConfirmModal {
+            padding: 0 !important;
+        }
         #stackConfirmModal .modal-dialog {
-            max-width: 420px;
+            max-width: 390px;
+            width: calc(100vw - 2.25rem);
+            margin: 1.25rem auto;
+            min-height: calc(100dvh - 2.5rem);
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
         #stackConfirmModal .modal-content {
+            width: 100%;
             border-radius: 22px !important;
             border: 1px solid rgba(226, 232, 240, 0.9) !important;
-            box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22) !important;
-            padding: 1.65rem 1.65rem 1.45rem;
+            box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24) !important;
+            padding: 1.65rem 1.5rem 1.45rem;
             text-align: center;
         }
         .confirm-icon-ring {
@@ -1329,6 +1339,10 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function openStackConfirm(message, triggerEl, callback) {
+        if (isMobileView()) {
+            closeMobileSidebar();
+        }
+
         const cfg = detectConfirmStyle(message, triggerEl);
 
         titleEl.textContent = cfg.title;
