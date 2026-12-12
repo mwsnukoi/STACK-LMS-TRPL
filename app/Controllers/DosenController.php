@@ -12,6 +12,23 @@ class DosenController extends BaseController
     }
 
     /**
+     * Pastikan kolom lampiran & link referensi tersedia di tabel assignments
+     */
+    private function ensureAssignmentColumns($db): void
+    {
+        if (!$db->tableExists('assignments')) {
+            return;
+        }
+        $fields = $db->getFieldNames('assignments');
+        if (!in_array('file_lampiran', $fields, true)) {
+            $db->query("ALTER TABLE `assignments` ADD COLUMN `file_lampiran` VARCHAR(255) NULL DEFAULT NULL");
+        }
+        if (!in_array('link_referensi', $fields, true)) {
+            $db->query("ALTER TABLE `assignments` ADD COLUMN `link_referensi` TEXT NULL DEFAULT NULL");
+        }
+    }
+
+    /**
      * Pencatat Audit Log aktivitas krusial Dosen (mendukung variasi skema kolom audit_logs)
      */
     private function logDosenActivity(string $action, string $detail): void
@@ -132,7 +149,7 @@ class DosenController extends BaseController
             ->join('submissions', 'submissions.assignment_id = assignments.assignment_id', 'left')
             ->where('assignments.course_id', $courseId)
             ->groupBy('assignments.assignment_id')
-            ->orderBy('assignments.deadline', 'DESC')
+            ->orderBy('assignments.assignment_id', 'DESC')
             ->get()->getResultArray();
 
         $students = $db->table('course_enrollments')
@@ -383,7 +400,7 @@ class DosenController extends BaseController
         $uid       = session()->get('user_id');
         $courses   = $db->table('courses')
             ->where('dosen_id', $uid)
-            ->where('status', 'ACTIVE')
+            ->where('UPPER(status) !=', 'ARCHIVED')
             ->get()->getResultArray();
         $materials = $db->table('materials')
             ->select('materials.*, courses.nama_mata_kuliah')
@@ -468,17 +485,32 @@ class DosenController extends BaseController
             "Mengunggah modul materi \"{$judul}\" pada mata kuliah \"{$mkNama}\"."
         );
 
-        // Kirim notifikasi materi baru ke Web STACK & Telegram seluruh mahasiswa di kelas ini
-        $notifier = new TelegramNotifier();
-        $notifier->notifyCourseStudents(
-            $courseId,
-            "Materi Baru: {$judul}",
-            "Mata Kuliah: {$mkNama}\nWaktu Unggah: {$waktuUnggah}\n\nDosen telah mengunggah modul materi baru. Silakan pelajari atau unduh berkasnya di halaman kelas STACK.",
-            'MATERI_BARU',
-            'mahasiswa/courses/detail/' . $courseId
-        );
+        try {
+            $notifier = new TelegramNotifier();
+            $notifier->syncIncomingUpdates();
+            $totalMhsTerkirim = $notifier->notifyCourseStudents(
+                $courseId,
+                "Materi Baru: {$judul}",
+                "Mata Kuliah: {$mkNama}\nWaktu Unggah: {$waktuUnggah}\n\nDosen telah mengunggah modul materi baru. Silakan pelajari atau unduh berkasnya di halaman kelas STACK.",
+                'MATERI_BARU',
+                'mahasiswa/courses/detail/' . $courseId
+            );
 
-        return redirect()->back()->with('success', 'Materi pembelajaran berhasil diunggah dan notifikasi dikirim ke mahasiswa.');
+            $dosenId = (int) session()->get('user_id');
+            if ($dosenId > 0) {
+                $notifier->notifyUser(
+                    $dosenId,
+                    "Materi Diterbitkan: {$judul}",
+                    "Mata Kuliah: {$mkNama}\nWaktu Unggah: {$waktuUnggah}\nPenerima Aktif Saat Ini: {$totalMhsTerkirim} mahasiswa terdaftar.",
+                    'MATERI_BARU',
+                    'dosen/courses/detail/' . $courseId
+                );
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'Gagal mengirim notifikasi materi baru: ' . $e->getMessage());
+        }
+
+        return redirect()->back()->with('success', 'Materi pembelajaran berhasil diunggah dan notifikasi tercatat.');
     }
 
     public function deleteMaterial($materialId)
@@ -517,17 +549,23 @@ class DosenController extends BaseController
 
     public function assignments()
     {
-        $db          = \Config\Database::connect();
-        $uid         = session()->get('user_id');
-        $courses     = $db->table('courses')
+        $db  = \Config\Database::connect();
+        $uid = session()->get('user_id');
+        $this->ensureAssignmentColumns($db);
+
+        $courses = $db->table('courses')
             ->where('dosen_id', $uid)
-            ->where('status', 'ACTIVE')
+            ->where('UPPER(status) !=', 'ARCHIVED')
+            ->orderBy('nama_mata_kuliah', 'ASC')
             ->get()->getResultArray();
+
         $assignments = $db->table('assignments')
-            ->select('assignments.*, courses.nama_mata_kuliah')
+            ->select('assignments.*, courses.nama_mata_kuliah, COUNT(submissions.submission_id) as total_kumpul')
             ->join('courses', 'courses.course_id = assignments.course_id')
+            ->join('submissions', 'submissions.assignment_id = assignments.assignment_id', 'left')
             ->where('courses.dosen_id', $uid)
-            ->orderBy('assignments.deadline', 'DESC')
+            ->groupBy('assignments.assignment_id')
+            ->orderBy('assignments.assignment_id', 'DESC')
             ->get()->getResultArray();
 
         return view('dosen/assignments', [
@@ -540,28 +578,58 @@ class DosenController extends BaseController
     public function storeAssignment()
     {
         $db         = \Config\Database::connect();
+        $uid        = (int) session()->get('user_id');
         $courseId   = (int) $this->request->getPost('course_id');
         $judulTugas = trim((string) $this->request->getPost('judul_tugas'));
         $deskripsi  = trim((string) $this->request->getPost('deskripsi'));
+        $linkRef    = trim((string) $this->request->getPost('link_referensi'));
         $rawDl      = trim((string) $this->request->getPost('deadline'));
-        $deadline   = $rawDl !== '' ? str_replace('T', ' ', $rawDl) : null;
+        $deadline   = $rawDl !== '' ? date('Y-m-d H:i:s', strtotime($rawDl)) : null;
 
         if ($courseId <= 0 || $judulTugas === '') {
             return redirect()->back()->with('error', 'Mata kuliah dan judul tugas wajib diisi.');
         }
 
+        $courseRow = $db->table('courses')
+            ->where(['course_id' => $courseId, 'dosen_id' => $uid])
+            ->get()->getRowArray();
+
+        if (!$courseRow) {
+            return redirect()->back()->with('error', 'Mata kuliah tidak valid atau bukan kelas yang Anda ampu.');
+        }
+
+        $this->ensureAssignmentColumns($db);
+
+        $fileLampiranName = null;
+        $file = $this->request->getFile('file_lampiran');
+        if ($file && $file->getError() !== UPLOAD_ERR_NO_FILE) {
+            if (!$file->isValid()) {
+                return redirect()->back()->with('error', 'Lampiran gagal diunggah: ' . $file->getErrorString());
+            }
+            $dir = WRITEPATH . 'uploads/assignments';
+            if (!is_dir($dir)) {
+                mkdir($dir, 0775, true);
+            }
+            $fileLampiranName = $file->getRandomName();
+            $file->move($dir, $fileLampiranName);
+        }
+
         $insertData = [
-            'course_id'   => $courseId,
-            'judul_tugas' => $judulTugas,
-            'deskripsi'   => $deskripsi,
-            'deadline'    => $deadline,
+            'course_id'      => $courseId,
+            'judul_tugas'    => $judulTugas,
+            'deskripsi'      => $deskripsi,
+            'deadline'       => $deadline,
+            'file_lampiran'  => $fileLampiranName,
+            'link_referensi' => $linkRef !== '' ? $linkRef : null,
         ];
 
-        $db->table('assignments')->insert($insertData);
+        if (!$db->table('assignments')->insert($insertData)) {
+            $err = $db->error();
+            return redirect()->back()->with('error', 'Gagal menyimpan tugas ke database: ' . ($err['message'] ?? 'Unknown DB error'));
+        }
 
-        $courseRow = $db->table('courses')->where('course_id', $courseId)->get()->getRowArray();
-        $mkNama    = (string) ($courseRow['nama_mata_kuliah'] ?? 'Mata Kuliah');
-        $dlLabel   = $deadline ? date('d M Y, H:i', strtotime($deadline)) . ' WITA' : 'Sesuai jadwal kelas';
+        $mkNama  = (string) ($courseRow['nama_mata_kuliah'] ?? 'Mata Kuliah');
+        $dlLabel = $deadline ? date('d M Y, H:i', strtotime($deadline)) . ' WITA' : 'Sesuai jadwal kelas';
 
         $this->logDosenActivity(
             'CREATE_ASSIGNMENT',
@@ -570,7 +638,8 @@ class DosenController extends BaseController
 
         try {
             $notifier = new TelegramNotifier();
-            $notifier->notifyCourseStudents(
+            $notifier->syncIncomingUpdates();
+            $totalMhsTerkirim = $notifier->notifyCourseStudents(
                 $courseId,
                 "Tugas Baru: {$judulTugas}",
                 "Mata Kuliah: {$mkNama}\nTenggat Waktu (Deadline): {$dlLabel}\n\nDosen telah menerbitkan tugas baru. Anda juga akan mendapat pengingat otomatis pada H-1 sebelum tenggat berakhir.",
@@ -578,13 +647,171 @@ class DosenController extends BaseController
                 'mahasiswa/courses/detail/' . $courseId
             );
 
+            if ($uid > 0) {
+                $notifier->notifyUser(
+                    $uid,
+                    "Tugas Diterbitkan: {$judulTugas}",
+                    "Mata Kuliah: {$mkNama}\nTenggat Waktu: {$dlLabel}\nPenerima Aktif Saat Ini: {$totalMhsTerkirim} mahasiswa terdaftar.",
+                    'TUGAS_BARU',
+                    'dosen/courses/detail/' . $courseId
+                );
+            }
+
             $notifier->triggerAutomaticDeadlineReminders();
         } catch (\Throwable $e) {
             log_message('error', 'Gagal mengirim notifikasi tugas baru: ' . $e->getMessage());
-            return redirect()->back()->with('success', 'Tugas berhasil diterbitkan, namun notifikasi terkendala: ' . $e->getMessage());
+            return redirect()->to('dosen/assignments')->with('success', 'Tugas berhasil diterbitkan, namun notifikasi terkendala: ' . $e->getMessage());
         }
 
-        return redirect()->back()->with('success', 'Tugas perkuliahan baru berhasil diterbitkan dan notifikasi dikirim ke mahasiswa.');
+        return redirect()->to('dosen/assignments')->with('success', 'Tugas perkuliahan baru "' . $judulTugas . '" berhasil diterbitkan.');
+    }
+
+    public function updateAssignment($assignmentId)
+    {
+        $db  = \Config\Database::connect();
+        $uid = (int) session()->get('user_id');
+        $this->ensureAssignmentColumns($db);
+
+        $assignment = $db->table('assignments')
+            ->select('assignments.*, courses.nama_mata_kuliah')
+            ->join('courses', 'courses.course_id = assignments.course_id')
+            ->where(['assignments.assignment_id' => (int) $assignmentId, 'courses.dosen_id' => $uid])
+            ->get()->getRowArray();
+
+        if (!$assignment) {
+            return redirect()->back()->with('error', 'Tugas tidak ditemukan atau bukan wewenang Anda.');
+        }
+
+        $courseId   = (int) $this->request->getPost('course_id');
+        $judulTugas = trim((string) $this->request->getPost('judul_tugas'));
+        $deskripsi  = trim((string) $this->request->getPost('deskripsi'));
+        $linkRef    = trim((string) $this->request->getPost('link_referensi'));
+        $rawDl      = trim((string) $this->request->getPost('deadline'));
+        $deadline   = $rawDl !== '' ? date('Y-m-d H:i:s', strtotime($rawDl)) : null;
+
+        if ($courseId <= 0 || $judulTugas === '') {
+            return redirect()->back()->with('error', 'Mata kuliah dan judul tugas wajib diisi.');
+        }
+
+        $updateData = [
+            'course_id'      => $courseId,
+            'judul_tugas'    => $judulTugas,
+            'deskripsi'      => $deskripsi,
+            'deadline'       => $deadline,
+            'link_referensi' => $linkRef !== '' ? $linkRef : null,
+        ];
+
+        $dir = WRITEPATH . 'uploads/assignments';
+        if ($this->request->getPost('hapus_lampiran') === '1' && !empty($assignment['file_lampiran'])) {
+            if (is_file($dir . '/' . $assignment['file_lampiran'])) {
+                @unlink($dir . '/' . $assignment['file_lampiran']);
+            }
+            $updateData['file_lampiran'] = null;
+        }
+
+        $file = $this->request->getFile('file_lampiran');
+        if ($file && $file->getError() !== UPLOAD_ERR_NO_FILE) {
+            if (!$file->isValid()) {
+                return redirect()->back()->with('error', 'Lampiran gagal diunggah: ' . $file->getErrorString());
+            }
+            if (!is_dir($dir)) {
+                mkdir($dir, 0775, true);
+            }
+            $newFileName = $file->getRandomName();
+            if ($file->move($dir, $newFileName)) {
+                if (!empty($assignment['file_lampiran']) && is_file($dir . '/' . $assignment['file_lampiran'])) {
+                    @unlink($dir . '/' . $assignment['file_lampiran']);
+                }
+                $updateData['file_lampiran'] = $newFileName;
+            }
+        }
+
+        $db->table('assignments')->where('assignment_id', (int) $assignmentId)->update($updateData);
+
+        $this->logDosenActivity(
+            'UPDATE_ASSIGNMENT',
+            "Memperbarui tugas \"{$judulTugas}\" (ID: {$assignmentId})."
+        );
+
+        return redirect()->to('dosen/assignments')->with('success', 'Perubahan tugas "' . $judulTugas . '" berhasil disimpan.');
+    }
+
+    public function previewAssignmentAttachment($assignmentId)
+    {
+        $db  = \Config\Database::connect();
+        $uid = (int) session()->get('user_id');
+
+        $task = $db->table('assignments')
+            ->select('assignments.*')
+            ->join('courses', 'courses.course_id = assignments.course_id')
+            ->where(['assignments.assignment_id' => (int) $assignmentId, 'courses.dosen_id' => $uid])
+            ->get()->getRowArray();
+
+        if (!$task || empty($task['file_lampiran'])) {
+            return $this->response->setStatusCode(404, 'Lampiran tidak ditemukan.');
+        }
+
+        $path = WRITEPATH . 'uploads/assignments/' . $task['file_lampiran'];
+        if (!is_file($path)) {
+            return $this->response->setStatusCode(404, 'Berkas lampiran tidak ditemukan di server.');
+        }
+
+        if ($this->request->getGet('mode') === 'download') {
+            return $this->response->download($path, null);
+        }
+
+        $mime = mime_content_type($path) ?: 'application/octet-stream';
+        return $this->response
+            ->setHeader('Content-Type', $mime)
+            ->setHeader('Content-Disposition', 'inline; filename="' . basename($path) . '"')
+            ->setBody(file_get_contents($path));
+    }
+
+    public function bulkDeleteAssignments()
+    {
+        $rawIds = trim((string) $this->request->getPost('assignment_ids'));
+        $ids    = array_filter(array_map('intval', explode(',', $rawIds)));
+
+        if (empty($ids)) {
+            return redirect()->back()->with('error', 'Tidak ada tugas yang dipilih.');
+        }
+
+        foreach ($ids as $id) {
+            $this->deleteAssignment($id);
+        }
+
+        return redirect()->to('dosen/assignments')->with('success', count($ids) . ' tugas terpilih berhasil dihapus.');
+    }
+
+    public function bulkUpdateDeadline()
+    {
+        $db     = \Config\Database::connect();
+        $uid    = (int) session()->get('user_id');
+        $rawIds = trim((string) $this->request->getPost('assignment_ids'));
+        $rawDl  = trim((string) $this->request->getPost('deadline'));
+        $ids    = array_filter(array_map('intval', explode(',', $rawIds)));
+
+        if (empty($ids) || $rawDl === '') {
+            return redirect()->back()->with('error', 'Pilih minimal satu tugas dan tentukan tenggat waktu baru.');
+        }
+
+        $deadline = date('Y-m-d H:i:s', strtotime($rawDl));
+
+        $owned = $db->table('assignments')
+            ->select('assignments.assignment_id')
+            ->join('courses', 'courses.course_id = assignments.course_id')
+            ->where('courses.dosen_id', $uid)
+            ->whereIn('assignments.assignment_id', $ids)
+            ->get()->getResultArray();
+
+        $validIds = array_column($owned, 'assignment_id');
+        if (!empty($validIds)) {
+            $db->table('assignments')->whereIn('assignment_id', $validIds)->update([
+                'deadline' => $deadline,
+            ]);
+        }
+
+        return redirect()->to('dosen/assignments')->with('success', 'Tenggat waktu berhasil diperbarui untuk ' . count($validIds) . ' tugas.');
     }
 
     public function deleteAssignment($assignmentId)
@@ -623,6 +850,13 @@ class DosenController extends BaseController
             }
 
             $db->table('submissions')->where('assignment_id', (int) $assignmentId)->delete();
+        }
+
+        if (!empty($assignment['file_lampiran'])) {
+            $attPath = WRITEPATH . 'uploads/assignments/' . $assignment['file_lampiran'];
+            if (is_file($attPath)) {
+                @unlink($attPath);
+            }
         }
 
         $db->table('assignments')->where('assignment_id', (int) $assignmentId)->delete();
