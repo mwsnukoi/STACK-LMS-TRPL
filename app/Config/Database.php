@@ -200,5 +200,13 @@ class Database extends Config
         if (ENVIRONMENT === 'testing') {
             $this->defaultGroup = 'tests';
         }
+
+        if (getenv('DB_HOST')) {
+            $this->default['hostname'] = getenv('DB_HOST');
+            $this->default['database'] = getenv('DB_NAME');
+            $this->default['username'] = getenv('DB_USER');
+            $this->default['password'] = getenv('DB_PASS');
+            $this->default['port']     = (int) (getenv('DB_PORT') ?: 3306);
+        }
     }
 }
